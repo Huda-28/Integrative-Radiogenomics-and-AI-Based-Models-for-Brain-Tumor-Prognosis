@@ -54,6 +54,7 @@ def health() -> dict:
         "m5_checkpoint_ready": (CHECKPOINT_DIR / "m5_best.pt").exists(),
         "m6_checkpoint_ready": (CHECKPOINT_DIR / "m6_best.pt").exists(),
         "harmonizer_ready": HARMONIZER_PATH.exists(),
+        "resume_state_ready": (CHECKPOINT_DIR / "training_resume_state.pt").exists(),
         "metrics_summary_ready": METRICS_PATH.exists(),
     }
 
@@ -68,6 +69,7 @@ def metrics() -> dict:
         "m5_checkpoint_ready": (CHECKPOINT_DIR / "m5_best.pt").exists(),
         "m6_checkpoint_ready": (CHECKPOINT_DIR / "m6_best.pt").exists(),
         "harmonizer_ready": HARMONIZER_PATH.exists(),
+        "resume_state_ready": (CHECKPOINT_DIR / "training_resume_state.pt").exists(),
     }
 
 
