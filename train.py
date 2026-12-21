@@ -130,7 +130,12 @@ def build_modality_tensors(
     radiomic_target_dim: int = 18,
 ) -> Dict[str, torch.Tensor]:
     n = len(df)
-    rad_vals = rad_harmonized[screened_cols].to_numpy(dtype=np.float32)
+    rad_vals = np.nan_to_num(
+        rad_harmonized[screened_cols].to_numpy(dtype=np.float32),
+        nan=0.0,
+        posinf=0.0,
+        neginf=0.0,
+    )
     if rad_vals.shape[1] < radiomic_target_dim:
         pad = np.zeros((n, radiomic_target_dim - rad_vals.shape[1]), dtype=np.float32)
         rad_vals = np.concatenate([rad_vals, pad], axis=1)
@@ -156,23 +161,26 @@ def build_modality_tensors(
     mol_arr[:, 5] = tert_known
 
     clin_arr = np.zeros((n, 6), dtype=np.float32)
-    clin_arr[:, 0] = (df["age"].to_numpy(dtype=np.float32) - 60.0) / 12.0
-    clin_arr[:, 1] = (df["kps"].to_numpy(dtype=np.float32) - 75.0) / 15.0
-    clin_arr[:, 2] = df["extent_of_resection"].to_numpy(dtype=np.float32) / 2.0
+    clin_arr[:, 0] = (np.nan_to_num(df["age"].to_numpy(dtype=np.float32), nan=60.0) - 60.0) / 12.0
+    clin_arr[:, 1] = (np.nan_to_num(df["kps"].to_numpy(dtype=np.float32), nan=75.0) - 75.0) / 15.0
+    clin_arr[:, 2] = np.nan_to_num(df["extent_of_resection"].to_numpy(dtype=np.float32), nan=1.0) / 2.0
 
     long_arr = np.zeros((n, 4), dtype=np.float32)
-    long_arr[:, 0] = df["delta_t1ce_pct"].to_numpy(dtype=np.float32) / 50.0
-    long_arr[:, 1] = df["delta_rcbv_pct"].to_numpy(dtype=np.float32) / 50.0
+    long_arr[:, 0] = np.nan_to_num(df["delta_t1ce_pct"].to_numpy(dtype=np.float32), nan=0.0) / 50.0
+    long_arr[:, 1] = np.nan_to_num(df["delta_rcbv_pct"].to_numpy(dtype=np.float32), nan=0.0) / 50.0
 
-    aux_targets = np.stack(
-        [
-            df["true_mgmt"].to_numpy(dtype=np.float32),
-            df["true_idh"].to_numpy(dtype=np.float32),
-            df["rtk_ras"].to_numpy(dtype=np.float32),
-            df["tp53"].to_numpy(dtype=np.float32),
-            df["rb1"].to_numpy(dtype=np.float32),
-        ],
-        axis=1,
+    aux_targets = np.nan_to_num(
+        np.stack(
+            [
+                df["true_mgmt"].to_numpy(dtype=np.float32),
+                df["true_idh"].to_numpy(dtype=np.float32),
+                df["rtk_ras"].to_numpy(dtype=np.float32),
+                df["tp53"].to_numpy(dtype=np.float32),
+                df["rb1"].to_numpy(dtype=np.float32),
+            ],
+            axis=1,
+        ),
+        nan=0.0,
     )
 
     return {
@@ -409,7 +417,7 @@ def main() -> None:
 
     resume_state: Optional[Dict[str, Any]] = None
     if args.resume and resume_ckpt_path.exists():
-        resume_state = torch.load(resume_ckpt_path, map_location=device)
+        resume_state = torch.load(resume_ckpt_path, map_location=device, weights_only=False)
         print(
             f"[RESUME DETECTED] Continuing from model={resume_state.get('current_model')} "
             f"stage={resume_state.get('current_stage')} fold={resume_state.get('current_fold')} "
