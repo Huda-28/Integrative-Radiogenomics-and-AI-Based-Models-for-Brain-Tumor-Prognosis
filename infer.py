@@ -50,7 +50,7 @@ def run_patient_inference(
     device_str: str = "auto",
 ) -> Dict[str, Any]:
     device = resolve_device(device_str)
-    ckpt = torch.load(checkpoint_path, map_location=device)
+    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
     with open(harmonizer_path, "rb") as fp:
         harm_bundle = pickle.load(fp)
 
