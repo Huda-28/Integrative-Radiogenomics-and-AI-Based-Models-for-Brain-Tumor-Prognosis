@@ -491,6 +491,10 @@ def main() -> None:
         raise RuntimeError(f"No discovery cohorts found under {args.raw_dir}. Run scripts/download_cohorts.py first.")
 
     disc_df = pd.concat(disc_parts, ignore_index=True)
+    if len(disc_df) == 0:
+        raise RuntimeError(
+            "Discovery cohort table is empty after WHO-2021 filtering. Verify your clinical CSVs and patient IDs (or pass --keep-idh-mutant)."
+        )
     ext_dir = args.raw_dir / args.external_cohort
     ext_cache = args.output_dir / f".cache_{args.external_cohort}.csv"
     if not args.resume and ext_cache.exists():
@@ -505,6 +509,10 @@ def main() -> None:
         args.min_perturbation_icc,
         args.resume,
     )
+    if len(ext_df) == 0:
+        raise RuntimeError(
+            f"External cohort '{args.external_cohort}' is empty after WHO-2021 filtering. Verify {ext_dir} clinical CSV and patient IDs."
+        )
 
     disc_out = args.output_dir / "discovery.csv"
     ext_out = args.output_dir / "external_cptac.csv"
