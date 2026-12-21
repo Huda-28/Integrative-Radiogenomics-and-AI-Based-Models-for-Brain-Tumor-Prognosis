@@ -237,7 +237,9 @@ Class: `HighEppFoldFeatureScreener(min_perturbation_icc=0.85, corr_threshold=0.8
 ├── HARDWARE_REQUIREMENTS.md                   # CPU, RAM, GPU/VRAM & SSD breakdown (Modes A–D)
 ├── configs/pipeline_config.yaml               # WHO-2021 cohort split, harmonization & screening config
 ├── docs/research_problem_and_objectives.md    # 7 literature gaps, 7 objectives & Table 4 compliance
-├── scripts/download_cohorts.py                # TCIA (UPenn/TCGA/CPTAC), Figshare LUMIERE, BraTS & smoke-test prep
+├── scripts/
+│   ├── download_cohorts.py                    # TCIA (UPenn/TCGA/CPTAC), Figshare LUMIERE, BraTS & smoke-test prep
+│   └── prepare_cohorts.py                     # Raw NIfTI + 5-Habitat ICC>=0.85 Radiomics + WHO-2021 CSV -> discovery/external CSV
 ├── src/
 │   ├── preprocessing/harmonize_combat.py      # CalibratedFoldSafeHarmonizer (AutoComBat + Isotonic recalibration)
 │   ├── features/fold_safe_screening.py        # HighEppFoldFeatureScreener (ICC>=0.85 + |r|<=0.85 + EPP>=20)
@@ -262,24 +264,27 @@ pip install --upgrade pip wheel
 pip install -r requirements.txt
 ```
 
-### 2. Download Cohorts & Prepare Data (`scripts/download_cohorts.py`)
+### 2. Option B (Real Cohorts): Download & Prepare Features (`download_cohorts.py` + `prepare_cohorts.py`)
 ```bash
 # Check available disk space & list official cohort endpoints (TCIA, Figshare LUMIERE, Synapse BraTS)
 python scripts/download_cohorts.py --check-space
 
 # Download public TCIA DICOM/NIfTI series + LUMIERE longitudinal cohort into ./data/raw
-python scripts/download_cohorts.py --cohort upenn_gbm tcga_gbm cptac_gbm lumiere --output-dir ./data
+python scripts/download_cohorts.py --cohort upenn_gbm tcga_gbm cptac_gbm lumiere --convert-nifti --output-dir ./data
 
-# Optional: Generate an explicitly labeled synthetic smoke-test dataset to verify train/infer on CPU in <15s
-python scripts/download_cohorts.py --smoke-test-prepare --output-dir ./data
+# Extract 5-habitat perturbation-stable IBSI radiomics (ICC>=0.85) + merge WHO-2021 clinical/genomic CSVs
+python scripts/prepare_cohorts.py --raw-dir ./data/raw --output-dir ./data/processed --resample --resume
 ```
+
+> **Option A (Quick CPU Smoke Test):** Skip the large MRI download and generate a labeled synthetic split in <15s via:
+> `python scripts/download_cohorts.py --smoke-test-prepare --output-dir ./data`
 
 ### 3. Train M5 & M6 Models Locally (`train.py`)
 ```bash
-# Full 5-fold nested cross-validation + AutoComBat + Conformal/Isotonic calibration + External CPTAC evaluation
+# Option B (Real Cohorts): Full 5-fold nested CV + AutoComBat + Conformal/Isotonic calibration + External CPTAC evaluation
 python train.py --model both --discovery-csv ./data/processed/discovery.csv --external-csv ./data/processed/external_cptac.csv --output-dir ./checkpoints --epochs 60 --save-every 1 --resume
 
-# Or verify the end-to-end crash-safe pipeline immediately on the smoke-test split:
+# Option A (Smoke Test): Verify the end-to-end crash-safe pipeline immediately on the synthetic split
 python train.py --model both --smoke-test --output-dir ./checkpoints --epochs 25 --save-every 1 --resume
 ```
 
