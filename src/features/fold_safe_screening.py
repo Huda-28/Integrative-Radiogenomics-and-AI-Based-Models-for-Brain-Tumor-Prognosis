@@ -31,13 +31,17 @@ class HighEppFoldFeatureScreener:
         # Step 1: Mask perturbation stability filter (Survey Section 6.1)
         candidate_cols = x_train.columns.tolist()
         if perturbation_icc_scores is not None:
-            candidate_cols = [
+            icc_filtered = [
                 c for c in candidate_cols if float(perturbation_icc_scores.get(c, 1.0)) >= self.min_perturbation_icc
             ]
+            if icc_filtered:
+                candidate_cols = icc_filtered
 
-        stds = x_train[candidate_cols].std(axis=0)
+        stds = x_train[candidate_cols].std(axis=0).fillna(0.0)
         valid_cols = stds[stds > 1e-6].index.tolist()
-        x_valid = x_train[valid_cols]
+        if not valid_cols:
+            valid_cols = candidate_cols[:max_k]
+        x_valid = x_train[valid_cols].fillna(0.0)
 
         # Step 2: Univariate survival concordance proxy on uncensored events
         uncensored_mask = event_observed == 1
