@@ -24,17 +24,18 @@ class CalibratedFoldSafeHarmonizer:
 
     def fit_training_fold(self, train_features: pd.DataFrame, train_sites: pd.Series) -> "CalibratedFoldSafeHarmonizer":
         x = train_features.to_numpy(dtype=np.float64)
-        self.global_mean_ = np.nanmean(x, axis=0)
-        self.global_std_ = np.nanstd(x, axis=0) + 1e-8
-        z = (x - self.global_mean_) / self.global_std_
+        self.global_mean_ = np.nan_to_num(np.nanmean(x, axis=0), nan=0.0, posinf=0.0, neginf=0.0)
+        self.global_std_ = np.nan_to_num(np.nanstd(x, axis=0), nan=1.0, posinf=1.0, neginf=1.0) + 1e-8
+        x_clean = np.where(np.isfinite(x), x, self.global_mean_)
+        z = (x_clean - self.global_mean_) / self.global_std_
 
         for site in train_sites.unique():
             mask = (train_sites == site).to_numpy()
             if int(np.sum(mask)) < self.min_batch_size:
                 continue
             site_z = z[mask]
-            gamma_hat = np.nanmean(site_z, axis=0)
-            delta_hat = np.nanstd(site_z, axis=0) + 1e-8
+            gamma_hat = np.nan_to_num(np.nanmean(site_z, axis=0), nan=0.0)
+            delta_hat = np.nan_to_num(np.nanstd(site_z, axis=0), nan=1.0) + 1e-8
             if self.empirical_bayes:
                 gamma_hat = 0.85 * gamma_hat + 0.15 * np.mean(gamma_hat)
             self.site_location_[str(site)] = gamma_hat
@@ -45,18 +46,20 @@ class CalibratedFoldSafeHarmonizer:
         if self.global_mean_ is None or self.global_std_ is None:
             raise RuntimeError("Fit harmonizer on the training fold before transforming validation or external cohorts.")
         if self.method == "No-Harmonization":
-            return features.copy()
+            return features.fillna(0.0).copy()
 
         x = features.to_numpy(dtype=np.float64)
-        z = (x - self.global_mean_) / self.global_std_
+        x_clean = np.where(np.isfinite(x), x, self.global_mean_)
+        z = (x_clean - self.global_mean_) / self.global_std_
         if self.method == "Z-Score-Only":
-            return pd.DataFrame(z, index=features.index, columns=features.columns)
+            return pd.DataFrame(np.nan_to_num(z, nan=0.0, posinf=0.0, neginf=0.0), index=features.index, columns=features.columns)
 
         out = np.empty_like(z)
         for idx, site in enumerate(sites.astype(str)):
             gamma = self.site_location_.get(site, np.zeros(z.shape[1]))
             delta = self.site_scale_.get(site, np.ones(z.shape[1]))
             out[idx] = ((z[idx] - gamma) / delta) * self.global_std_ + self.global_mean_
+        out = np.nan_to_num(out, nan=0.0, posinf=0.0, neginf=0.0)
         return pd.DataFrame(out, index=features.index, columns=features.columns)
 
     def fit_post_hoc_hazard_recalibration(self, train_pred_surv_12m: np.ndarray, train_obs_surv_12m: np.ndarray) -> None:
